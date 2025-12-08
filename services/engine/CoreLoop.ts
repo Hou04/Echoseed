@@ -1,7 +1,9 @@
 
-import { Entity, EntityType, WorldConfig, SimulationStats, Genome, CausalEvent } from '../../types';
+import { Entity, EntityType, WorldConfig, SimulationStats, Genome, CausalEvent, TimeTravelStats, EconomyState } from '../../types';
 import { PhysicsSystem } from './PhysicsSystem';
 import { BiologySystem } from './BiologySystem';
+import { TimeSystem } from './TimeSystem';
+import { EconomySystem } from '../economy/EconomySystem'; // Import
 import { CANVAS_WIDTH, CANVAS_HEIGHT, MAX_SUB_STEPS } from '../../constants';
 
 export class CoreLoop {
@@ -10,6 +12,10 @@ export class CoreLoop {
   stats: SimulationStats;
   tickCount: number = 0;
   causalLog: CausalEvent[] = [];
+  
+  // Systems
+  timeSystem: TimeSystem;
+  economySystem: EconomySystem; // New System
 
   constructor(config: WorldConfig) {
     this.config = config;
@@ -20,16 +26,21 @@ export class CoreLoop {
       totalEntropy: 0,
       fps: 60
     };
+    this.timeSystem = new TimeSystem();
+    this.economySystem = new EconomySystem();
     this.initializeWorld();
   }
 
   initializeWorld() {
     this.entities = [];
     this.causalLog = [];
+    this.tickCount = 0;
     // Spawn initial agents
     for (let i = 0; i < 20; i++) {
       this.addEntity(EntityType.BIO_AGENT, Math.random() * CANVAS_WIDTH, Math.random() * CANVAS_HEIGHT);
     }
+    // Record Genesis Frame
+    this.timeSystem.recordFrame(0, this.entities, this.config, this.stats, this.causalLog);
   }
 
   addEntity(type: EntityType, x: number, y: number, customGenome?: Genome, parentId?: string) {
@@ -102,10 +113,7 @@ export class CoreLoop {
   updateAgentGenome(id: string, updates: Partial<Genome>) {
     const agent = this.entities.find(e => e.id === id);
     if (agent && agent.genome) {
-      // 1. Merge updates
       const newGenome = { ...agent.genome, ...updates };
-      
-      // 2. Recalculate Phenotype (Species/Color) based on new genetics
       if (updates.brain || updates.speedTrait || updates.diet) {
           const { speciesId, color } = BiologySystem.assessPhenotype(
               newGenome.brain.weights, 
@@ -115,9 +123,7 @@ export class CoreLoop {
           newGenome.speciesId = speciesId;
           newGenome.color = color;
       }
-
       agent.genome = newGenome;
-      
       this.causalLog.push({
           id: `evt_mut_${this.tickCount}_${id}`,
           tick: this.tickCount,
@@ -142,16 +148,68 @@ export class CoreLoop {
   }
 
   /**
-   * Main Step Function
-   * Implements sub-stepping for accelerated time stability.
+   * Time Travel: Jump to a specific tick
+   * Integrated with Derivative Market
    */
+  timeJump(targetTick: number, contractId?: string) {
+      const entropy = this.stats.totalEntropy; 
+      
+      // 1. Check Derivative
+      if (contractId) {
+         const jumpTarget = this.economySystem.exerciseDerivative(contractId, this.tickCount);
+         if (jumpTarget === null || jumpTarget !== targetTick) {
+             console.warn("Contract execution failed or mismatched");
+             return;
+         }
+         // If successful, cost was handled by exerciseDerivative
+      } else {
+         // 2. Spot Price Payment
+         // Not strictly implemented yet, we assume manual rewind (TimeSystem) handles "Chronal Energy"
+         // which is separate from $CHRON economy. 
+         // Integrating them:
+         // Rewinding drains Chronal Energy. If empty, you can buy more with $CHRON?
+         // For now, let's keep them parallel but conceptually linked.
+      }
+
+      const snapshot = this.timeSystem.rewind(targetTick, entropy);
+      
+      if (snapshot) {
+          this.entities = snapshot.entities;
+          this.config = snapshot.config;
+          this.stats = snapshot.stats;
+          this.causalLog = snapshot.causalLog;
+          this.tickCount = snapshot.tick;
+          
+          console.log(`> TIME JUMP: Tick ${targetTick} on Branch ${this.timeSystem.currentBranchId}`);
+      }
+  }
+
+  getTimeStats(): TimeTravelStats {
+      return {
+          branchCount: this.timeSystem.branches.size,
+          currentBranchId: this.timeSystem.currentBranchId,
+          chronalEnergy: this.timeSystem.chronalEnergy,
+          stability: 1.0 - (this.timeSystem.branches.size * 0.05) 
+      };
+  }
+
+  getEconomyState(): EconomyState {
+      return this.economySystem.state;
+  }
+
   step() {
-    // Clamp steps to avoid freezing the browser
+    // 1. Check Fuel (Compute Credits)
+    if (!this.economySystem.consumeTickCost()) {
+        // Halt simulation if out of credits
+        // In a real game, this would pause and flash "INSERT COIN"
+        // For this demo, we'll auto-pause in the App layer if we detect this
+        return; 
+    }
+
     let steps = Math.floor(this.config.timeScale);
     if (steps < 1) steps = 1;
     if (steps > MAX_SUB_STEPS) steps = MAX_SUB_STEPS;
 
-    // BATCHING: We run the simulation logic 'steps' times...
     for (let s = 0; s < steps; s++) {
       this.tickCount++;
       this.spawnResource();
@@ -159,22 +217,16 @@ export class CoreLoop {
       const newEntities: Entity[] = [];
       const bioAgentCount = this.entities.filter(e => e.type === EntityType.BIO_AGENT).length;
 
-      // Process Entities
       for (const entity of this.entities) {
-        // Physics
         PhysicsSystem.applyForces(entity, this.config);
-        PhysicsSystem.update(entity, 1.0); // dt is always 1.0 for stability
+        PhysicsSystem.update(entity, 1.0);
 
-        // Biology & AI
         if (entity.type === EntityType.BIO_AGENT) {
           BiologySystem.updateAgent(entity, this.entities, this.config);
-          
-          // Reproduction
           const offspring = BiologySystem.reproduce(entity, this.config, bioAgentCount);
           if (offspring) {
-              offspring.parentId = entity.id; // Track lineage
+              offspring.parentId = entity.id;
               newEntities.push(offspring);
-              
               this.causalLog.push({
                   id: `evt_spawn_${this.tickCount}_${offspring.id}`,
                   tick: this.tickCount,
@@ -185,16 +237,11 @@ export class CoreLoop {
               });
           }
         }
-
         entity.age++;
       }
 
-      // Check Predation for Causal Log (Simplified: BiologySystem marks energy=-100)
       this.entities.forEach(e => {
           if (e.energy <= -100 && e.type === EntityType.BIO_AGENT) {
-             // Find who killed it? In current simplified logic, we don't store killer ID on victim.
-             // We can infer it or improve BiologySystem later.
-             // For now, let's just log the death.
              this.causalLog.push({
                  id: `evt_die_${this.tickCount}_${e.id}`,
                  tick: this.tickCount,
@@ -205,15 +252,17 @@ export class CoreLoop {
           }
       });
       
-      // Resolve Obstacle Collisions
       PhysicsSystem.resolveCollisions(this.entities);
-
-      // Cleanup Dead/Consumed
       this.entities = this.entities.filter(e => e.energy > 0).concat(newEntities);
     }
 
-    // BATCHING: ...but we only calculate stats and prepare render state ONCE per frame.
     this.updateStats();
+    
+    // Update Economy (Price drift, passive income)
+    this.economySystem.updateMarket(this.tickCount, this.stats.totalEntropy);
+
+    // RECORD TIME FRAME
+    this.timeSystem.recordFrame(this.tickCount, this.entities, this.config, this.stats, this.causalLog);
   }
 
   updateStats() {
@@ -225,7 +274,7 @@ export class CoreLoop {
       tick: this.tickCount,
       entityCount: bioAgents.length,
       avgEnergy: bioAgents.length > 0 ? totalEnergy / bioAgents.length : 0,
-      totalEntropy: avgFitness, 
+      totalEntropy: avgFitness, // Using fitness variance as entropy proxy
       fps: 60 
     };
   }
@@ -239,5 +288,9 @@ export class CoreLoop {
       this.config = config;
       this.tickCount = 0;
       this.causalLog = [];
+      // Reset Time System on hard load
+      this.timeSystem = new TimeSystem(); 
+      // Reset Economy? No, keep wealth across resets
+      this.timeSystem.recordFrame(0, this.entities, this.config, this.stats, this.causalLog);
   }
 }

@@ -3,22 +3,29 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { CoreLoop } from './services/engine/CoreLoop';
 import { interpretSimulationCommand, ToolCallResult } from './services/geminiService';
 import { DEFAULT_WORLD_CONFIG, CANVAS_WIDTH, CANVAS_HEIGHT, COLORS } from './constants';
-import { WorldConfig, SimulationStats, EditorMode, EntityType, Genome, Entity, WorldSpec, LayerVisibility } from './types';
+import { WorldConfig, SimulationStats, EditorMode, EntityType, Genome, Entity, WorldSpec, LayerVisibility, TimeTravelStats, EconomyState, OrderSide } from './types';
 import { loadTemperateForestPreset, generateWorldFromSpec } from './services/engine/WorldPresets';
+import { LabService } from './services/collaboration/LabService';
 import SimulationCanvas from './components/SimulationCanvas';
 import ControlPanel from './components/ControlPanel';
 import StatsPanel from './components/StatsPanel';
 import AgentInspector from './components/AgentInspector';
 import CausalGraphViewer from './components/CausalGraphViewer';
-import { Maximize2, Minimize2, Network } from 'lucide-react';
+import TimeControlDeck from './components/TimeControlDeck'; 
+import LabNotebook from './components/LabNotebook';
+import MarketTerminal from './components/MarketTerminal'; // New Import
+import { Maximize2, Minimize2, Network, DollarSign } from 'lucide-react';
 
 const App: React.FC = () => {
   // Engine State
   const engineRef = useRef<CoreLoop | null>(null);
+  const labServiceRef = useRef<LabService>(new LabService());
   
   // React State for UI
   const [entities, setEntities] = useState<Entity[]>([]);
   const [stats, setStats] = useState<SimulationStats>({ tick: 0, entityCount: 0, avgEnergy: 0, totalEntropy: 0, fps: 0 });
+  const [timeStats, setTimeStats] = useState<TimeTravelStats | null>(null);
+  const [economyState, setEconomyState] = useState<EconomyState | null>(null); // New Economy State
   const [statsHistory, setStatsHistory] = useState<SimulationStats[]>([]);
   const [config, setConfig] = useState<WorldConfig>(DEFAULT_WORLD_CONFIG);
   const [isPaused, setIsPaused] = useState(false);
@@ -29,6 +36,8 @@ const App: React.FC = () => {
   const [cinematicMode, setCinematicMode] = useState(false);
   const [layerVisibility, setLayerVisibility] = useState<LayerVisibility>({ bio: true, climate: true, physics: true });
   const [showCausalGraph, setShowCausalGraph] = useState(false);
+  const [showLabNotebook, setShowLabNotebook] = useState(false);
+  const [showMarket, setShowMarket] = useState(false); // New Toggle
   
   // Editor State
   const [activeTool, setActiveTool] = useState<EditorMode>('POINTER');
@@ -46,20 +55,24 @@ const App: React.FC = () => {
     let animationFrameId: number;
 
     const loop = () => {
-      if (!isPaused && engineRef.current) {
-        engineRef.current.step();
+      if (engineRef.current) {
+        if (!isPaused) {
+            engineRef.current.step();
+        }
         
-        // Update UI State
+        // Update UI State (Run this even when paused so time travel updates visuals)
         setEntities([...engineRef.current.entities]);
         const currentStats = engineRef.current.stats;
         setStats(currentStats);
-        setStatsHistory(prev => {
-            // Keep history manageable
-            if (prev.length >= 100) {
-                 return [...prev.slice(1), currentStats];
-            }
-            return [...prev, currentStats];
-        });
+        setTimeStats(engineRef.current.getTimeStats()); 
+        setEconomyState({ ...engineRef.current.getEconomyState() }); // Update Economy UI
+        
+        if (!isPaused) {
+            setStatsHistory(prev => {
+                if (prev.length >= 100) return [...prev.slice(1), currentStats];
+                return [...prev, currentStats];
+            });
+        }
       } 
       
       animationFrameId = requestAnimationFrame(loop);
@@ -94,6 +107,30 @@ const App: React.FC = () => {
 
   const handleToggleLayer = (layer: keyof LayerVisibility) => {
       setLayerVisibility(prev => ({ ...prev, [layer]: !prev[layer] }));
+  };
+
+  const handleTimeJump = (targetTick: number) => {
+      if (engineRef.current) {
+          setIsPaused(true); 
+          engineRef.current.timeJump(targetTick);
+          setLastCommandLog(prev => [...prev, `> TIME JUMP: T-${targetTick}`]);
+      }
+  };
+
+  const handlePlaceOrder = (side: OrderSide, amount: number) => {
+      if (!engineRef.current || !economyState) return;
+      const order = engineRef.current.economySystem.submitOrder(side, 'COMPUTE_CREDIT', amount, economyState.computeSpotPrice);
+      setLastCommandLog(prev => [...prev, `> MARKET: ${side} ${amount} @ $${order.price.toFixed(2)}`]);
+  };
+
+  const handleMintDerivative = (targetTick: number, expiryOffset: number) => {
+      if (!engineRef.current || !economyState) return;
+      const contract = engineRef.current.economySystem.mintDerivatives(stats.tick, targetTick, stats.tick + expiryOffset);
+      if (contract) {
+          setLastCommandLog(prev => [...prev, `> DERIVATIVE: MINTED CALL [T-${targetTick}]`]);
+      } else {
+          setLastCommandLog(prev => [...prev, `> ERROR: INSUFFICIENT FUNDS`]);
+      }
   };
 
   const handleWorldInteraction = (x: number, y: number) => {
@@ -148,6 +185,14 @@ const App: React.FC = () => {
     setEntities(entities);
     setLastCommandLog(prev => [...prev, "> LOADED: TemperateForest_A"]);
     setSelectedEntityId(null);
+  };
+
+  const handleLoadExperiment = (loadedConfig: WorldConfig) => {
+      if (!engineRef.current) return;
+      setConfig(loadedConfig);
+      engineRef.current.updateConfig(loadedConfig);
+      engineRef.current.initializeWorld(); 
+      setLastCommandLog(prev => [...prev, "> EXPERIMENT LOADED"]);
   };
 
   const executeToolCalls = (calls: ToolCallResult[]) => {
@@ -261,6 +306,19 @@ const App: React.FC = () => {
         </div>
         
         <div className="glass-panel px-4 py-2 rounded-bl-2xl flex items-center gap-4">
+           {economyState && (
+               <div className="flex items-center gap-4 border-r border-white/10 pr-4 mr-2">
+                   <div className="flex flex-col text-right">
+                       <span className="text-[9px] text-[#FFD700] font-bold">CAPITAL</span>
+                       <span className="text-xs">${economyState.balance.toFixed(0)}</span>
+                   </div>
+                   <div className="flex flex-col text-right">
+                       <span className="text-[9px] text-[#00E6FF] font-bold">COMPUTE</span>
+                       <span className={`text-xs ${economyState.computeInventory < 50 ? 'text-red-500 animate-pulse' : ''}`}>{economyState.computeInventory}t</span>
+                   </div>
+               </div>
+           )}
+
            <div className="text-right">
              <div className="text-[10px] text-[#00FF88] font-bold">SYSTEM NORMAL</div>
              <div className="text-[10px] text-gray-500">LATENCY: 12ms</div>
@@ -304,7 +362,18 @@ const App: React.FC = () => {
           setActiveTool={setActiveTool}
           layers={layerVisibility}
           onToggleLayer={handleToggleLayer}
+          onOpenLab={() => setShowLabNotebook(true)}
+          onOpenMarket={() => setShowMarket(!showMarket)}
         />
+        
+        {/* TIME DECK */}
+        <div className="mt-4 h-32 w-full animate-in slide-in-from-right duration-500">
+           <TimeControlDeck 
+              currentTick={stats.tick} 
+              onRewind={handleTimeJump}
+              timeStats={timeStats}
+           />
+        </div>
       </aside>
 
       {/* FLOATING TELEMETRY DECK (BOTTOM) */}
@@ -341,6 +410,28 @@ const App: React.FC = () => {
             entities={entities}
             onClose={() => setShowCausalGraph(false)}
          />
+      )}
+
+      {/* LAB NOTEBOOK OVERLAY */}
+      {showLabNotebook && (
+        <LabNotebook 
+          labService={labServiceRef.current}
+          currentConfig={config}
+          currentTick={stats.tick}
+          onLoadExperiment={handleLoadExperiment}
+          onClose={() => setShowLabNotebook(false)}
+        />
+      )}
+
+      {/* MARKET TERMINAL OVERLAY */}
+      {showMarket && economyState && (
+          <MarketTerminal 
+            state={economyState}
+            currentTick={stats.tick}
+            onPlaceOrder={handlePlaceOrder}
+            onMintDerivative={handleMintDerivative}
+            onClose={() => setShowMarket(false)}
+          />
       )}
 
     </div>

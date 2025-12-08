@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { WorldConfig, EditorMode, LayerVisibility } from '../types';
-import { Play, Pause, RefreshCw, Zap, Cpu, Terminal, FastForward, MousePointer2, Box, Sprout, Bug, Leaf, ChevronDown, ChevronRight, Settings, Globe, Gauge, Layers, Eye, EyeOff, CloudRain, Dna } from 'lucide-react';
+import { Play, Pause, RefreshCw, Zap, Cpu, Terminal, FastForward, MousePointer2, Box, Sprout, Bug, Leaf, ChevronDown, ChevronRight, Settings, Globe, Gauge, Layers, Eye, EyeOff, CloudRain, Dna, BookOpen, DollarSign } from 'lucide-react';
 import { COLORS } from '../constants';
 
 interface ControlPanelProps {
@@ -18,6 +18,8 @@ interface ControlPanelProps {
   setActiveTool: (mode: EditorMode) => void;
   layers: LayerVisibility;
   onToggleLayer: (layer: keyof LayerVisibility) => void;
+  onOpenLab: () => void; 
+  onOpenMarket: () => void; // New Prop
 }
 
 const Module: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean }> = ({ title, icon, children, defaultOpen = false }) => {
@@ -46,7 +48,7 @@ const SliderControl: React.FC<{ label: string; value: number; min: number; max: 
     </div>
     <div className="relative h-4 flex items-center">
        {/* Background Track */}
-       <div className="absolute w-full h-[2px] bg-[#333]"></div>
+       <div className="absolute w-full h-[2px] bg-[#333] rounded-full overflow-hidden"></div>
        {/* Active Track */}
        <div 
          className="absolute h-[2px]" 
@@ -73,7 +75,7 @@ const SliderControl: React.FC<{ label: string; value: number; min: number; max: 
 );
 
 const ControlPanel: React.FC<ControlPanelProps> = ({ 
-  config, onConfigChange, onCommand, isPaused, onTogglePause, onReset, onLoadPreset, isGenerating, commandLog = [], activeTool, setActiveTool, layers, onToggleLayer
+  config, onConfigChange, onCommand, isPaused, onTogglePause, onReset, onLoadPreset, isGenerating, commandLog = [], activeTool, setActiveTool, layers, onToggleLayer, onOpenLab, onOpenMarket
 }) => {
   const [prompt, setPrompt] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
@@ -119,13 +121,27 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
             onChange={(v) => onConfigChange('timeScale', v)}
             color={COLORS.primary}
         />
-        
-        <button 
-            onClick={onLoadPreset}
-            className="w-full py-2 mt-2 bg-white/5 border border-white/10 text-gray-400 text-[10px] rounded hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center gap-2"
-        >
-            <Leaf size={12} className="text-[#00FF88]"/> LOAD PRESET: TEMPERATE_FOREST
-        </button>
+
+        <div className="flex gap-2 mt-2">
+            <button 
+                onClick={onLoadPreset}
+                className="flex-1 py-2 bg-white/5 border border-white/10 text-gray-400 text-[10px] rounded hover:bg-white/10 hover:text-white transition-colors flex items-center justify-center gap-2"
+            >
+                <Leaf size={12} className="text-[#00FF88]"/> PRESET
+            </button>
+            <button 
+                onClick={onOpenLab}
+                className="flex-1 py-2 bg-white/5 border border-white/10 text-gray-400 text-[10px] rounded hover:bg-[#B200FF]/20 hover:text-[#B200FF] hover:border-[#B200FF]/50 transition-colors flex items-center justify-center gap-2"
+            >
+                <BookOpen size={12}/> NOTEBOOK
+            </button>
+            <button 
+                onClick={onOpenMarket}
+                className="flex-1 py-2 bg-white/5 border border-white/10 text-gray-400 text-[10px] rounded hover:bg-[#FFD700]/20 hover:text-[#FFD700] hover:border-[#FFD700]/50 transition-colors flex items-center justify-center gap-2"
+            >
+                <DollarSign size={12}/> MARKET
+            </button>
+        </div>
       </Module>
 
       {/* VISUAL LAYERS */}
