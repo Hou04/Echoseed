@@ -1,0 +1,5 @@
+{
+  "name": "ECHOSEED Interface",
+  "description": "Frontend visualization and control interface for the ECHOSEED universal simulation engine, featuring real-time physics, biological evolution tracking, and AI-driven world generation.",
+  "requestFramePermissions": []
+}

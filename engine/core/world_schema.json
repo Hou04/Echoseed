@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ECHOSEED World State",
+  "description": "Schema defining the serializable state of the ECHOSEED simulation engine.",
+  "type": "object",
+  "properties": {
+    "tick": {
+      "type": "integer",
+      "description": "Current simulation step count",
+      "minimum": 0
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "gravity": { "type": "number" },
+        "friction": { "type": "number" },
+        "seed": { "type": "integer" }
+      },
+      "required": ["gravity", "seed"]
+    },
+    "environment": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "global_temperature": { "type": "number" },
+        "terrain_checksum": { "type": "string" }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "species_id": { "type": "string" },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" }
+            },
+            "required": ["x", "y"]
+          },
+          "velocity": {
+            "type": "object",
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" }
+            }
+          },
+          "energy": { "type": "number" },
+          "age": { "type": "integer" },
+          "genome": {
+            "type": "object",
+            "properties": {
+              "traits": { "type": "object" },
+              "weights_hash": { "type": "string" }
+            }
+          }
+        },
+        "required": ["id", "position", "energy"]
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "population_count": { "type": "integer" },
+        "avg_fitness": { "type": "number" },
+        "species_diversity": { "type": "number" }
+      }
+    }
+  },
+  "required": ["tick", "agents", "environment"]
+}

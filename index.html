@@ -1,0 +1,147 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECHOSEED // Simulation Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+      :root {
+        --color-cyan: #00E6FF;
+        --color-green: #00FF88;
+        --color-purple: #B200FF;
+        --color-bg: #020304;
+        --glass-border: rgba(255, 255, 255, 0.08);
+        --glass-bg: rgba(5, 5, 8, 0.75);
+      }
+
+      body {
+        font-family: 'JetBrains Mono', monospace;
+        background-color: var(--color-bg);
+        color: #e0e0e0;
+        overflow: hidden;
+      }
+
+      /* FUTURISTIC SCROLLBAR */
+      ::-webkit-scrollbar {
+        width: 4px;
+        height: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(0,0,0,0.3); 
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--color-cyan); 
+        border-radius: 2px;
+        box-shadow: 0 0 10px var(--color-cyan);
+      }
+
+      /* GLASSMORPHISM UTILITY */
+      .glass-panel {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+      }
+
+      .glass-panel-hover:hover {
+        border-color: rgba(0, 230, 255, 0.3);
+        box-shadow: 0 0 15px rgba(0, 230, 255, 0.1);
+      }
+
+      /* NEON TEXT UTILITIES */
+      .text-glow-cyan { text-shadow: 0 0 8px rgba(0, 230, 255, 0.6); }
+      .text-glow-green { text-shadow: 0 0 8px rgba(0, 255, 136, 0.6); }
+      .text-glow-purple { text-shadow: 0 0 8px rgba(178, 0, 255, 0.6); }
+
+      /* CUSTOM SLIDER INPUT */
+      input[type=range] {
+        -webkit-appearance: none;
+        width: 100%;
+        background: transparent;
+      }
+      input[type=range]:focus { outline: none; }
+      
+      /* Slider Track */
+      input[type=range]::-webkit-slider-runnable-track {
+        width: 100%;
+        height: 2px;
+        cursor: pointer;
+        background: #333;
+        border-radius: 0px;
+        box-shadow: 0 0 0 #000;
+      }
+      
+      /* Slider Thumb */
+      input[type=range]::-webkit-slider-thumb {
+        height: 12px;
+        width: 12px;
+        border-radius: 0;
+        background: var(--color-cyan);
+        cursor: pointer;
+        -webkit-appearance: none;
+        margin-top: -5px;
+        box-shadow: 0 0 10px var(--color-cyan);
+        transform: rotate(45deg);
+        transition: transform 0.2s, background 0.2s;
+      }
+      input[type=range]:hover::-webkit-slider-thumb {
+        transform: rotate(45deg) scale(1.2);
+        background: #fff;
+      }
+
+      /* ANIMATIONS */
+      @keyframes scanline {
+        0% { transform: translateY(-100%); opacity: 0.1; }
+        50% { opacity: 0.05; }
+        100% { transform: translateY(100vh); opacity: 0.1; }
+      }
+      .scanline-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100vw; height: 100vh;
+        background: linear-gradient(to bottom, transparent 50%, rgba(0, 230, 255, 0.02) 51%);
+        background-size: 100% 4px;
+        pointer-events: none;
+        z-index: 9999;
+      }
+
+      @keyframes pulse-ring {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 255, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(0, 230, 255, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 230, 255, 0); }
+      }
+      .animate-pulse-ring {
+        animation: pulse-ring 2s infinite;
+      }
+
+      /* GRID BACKGROUND */
+      .bg-grid-pattern {
+        background-size: 40px 40px;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      }
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.1",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.1/",
+    "react/": "https://aistudiocdn.com/react@^19.2.1/",
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.556.0",
+    "recharts": "https://aistudiocdn.com/recharts@^3.5.1",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.31.0",
+    "three/": "https://aistudiocdn.com/three@^0.181.2/",
+    "three": "https://aistudiocdn.com/three@^0.181.2"
+  }
+}
+</script>
+</head>
+  <body>
+    <div id="root"></div>
+    <div class="scanline-overlay"></div>
+  </body>
+</html>
