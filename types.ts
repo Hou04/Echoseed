@@ -25,7 +25,7 @@ export interface PhysicsState {
 }
 
 export interface Brain {
-  weights: number[]; 
+  weights: number[];
 }
 
 export interface Genome {
@@ -42,12 +42,12 @@ export interface Entity {
   id: string;
   type: EntityType;
   physics: PhysicsState;
-  genome?: Genome; 
+  genome?: Genome;
   energy: number;
   age: number;
-  fitness: number; 
-  overrideAction?: AgentOverride; 
-  parentId?: string; 
+  fitness: number;
+  overrideAction?: AgentOverride;
+  parentId?: string;
 }
 
 export interface WorldConfig {
@@ -57,10 +57,10 @@ export interface WorldConfig {
   temperature: number;
   entropy: number;
   mutationRate: number;
-  geneticDrift: number; 
+  geneticDrift: number;
   resourceSpawnRate: number;
-  learningRate: number; 
-  timeScale: number; 
+  learningRate: number;
+  timeScale: number;
 }
 
 export interface SimulationStats {
@@ -75,18 +75,25 @@ export interface WorldSpec {
   themeName: string;
   config: Partial<WorldConfig>;
   species: {
-      name: string;
-      diet: number;
-      traits: { speed: number; sense: number; metabolism?: number };
-      count: number;
+    name: string;
+    diet: number;
+    traits: { speed: number; sense: number; metabolism?: number };
+    count: number;
   }[];
   resourceCount: number;
 }
 
 export interface LayerVisibility {
-  bio: boolean;     
-  climate: boolean; 
-  physics: boolean; 
+  bio: boolean;
+  climate: boolean;
+  physics: boolean;
+  // Scientific overlays
+  temperature: boolean;
+  humidity: boolean;
+  migration: boolean;
+  mutation: boolean;
+  extinction: boolean;
+  territories: boolean;
 }
 
 // CAUSAL ANALYSIS TYPES
@@ -106,7 +113,7 @@ export interface CausalNode {
   type: EntityType;
   label: string;
   color: string;
-  x?: number; 
+  x?: number;
   y?: number;
   vx?: number;
   vy?: number;
